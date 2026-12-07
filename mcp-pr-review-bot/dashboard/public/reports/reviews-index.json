@@ -1,0 +1,11 @@
+[
+  {
+    "prNumber": 1,
+    "title": "Sample PR: Add MCP PR Review Bot",
+    "author": "vsvshinde1994",
+    "verdict": "APPROVE",
+    "generatedAt": "2026-12-07T11:00:00.000Z",
+    "findingsCount": 1,
+    "reportFile": "pr-1.json"
+  }
+]

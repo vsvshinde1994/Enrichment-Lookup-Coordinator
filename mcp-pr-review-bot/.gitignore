@@ -1,0 +1,18 @@
+# Dependencies & build output
+node_modules/
+dist/
+bin/
+dashboard/node_modules/
+dashboard/dist/
+
+# Secrets & OAuth credentials (NEVER commit)
+.env
+.env.local
+credentials.json
+.gdrive-server-credentials.json
+gcp-oauth.keys.json
+auth.txt
+
+# OS & editor files
+.DS_Store
+*.log
