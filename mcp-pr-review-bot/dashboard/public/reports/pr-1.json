@@ -1,0 +1,34 @@
+{
+  "generatedAt": "2026-12-07T11:00:00.000Z",
+  "repo": "vsvshinde1994/Enrichment-Lookup-Coordinator",
+  "pr": {
+    "number": 1,
+    "title": "Sample PR: Add MCP PR Review Bot",
+    "body": "Sample report generated for the React PR Review Explorer.",
+    "author": "vsvshinde1994",
+    "baseBranch": "main",
+    "headBranch": "feat/mcp-pr-bot",
+    "headSha": "sample-sha",
+    "url": "https://github.com/vsvshinde1994/Enrichment-Lookup-Coordinator/pull/1"
+  },
+  "providerUsed": "gemini",
+  "modelUsed": "gemini-2.5-flash",
+  "driveDocsUsed": [
+    { "id": "sample-doc", "name": "TypeScript Coding Standards" }
+  ],
+  "skippedFiles": [],
+  "review": {
+    "verdict": "APPROVE",
+    "summary": "Clean TypeScript structure with strict typing and read-only MCP tool allowlists.",
+    "citedDocs": ["TypeScript Coding Standards"],
+    "inlineComments": [
+      {
+        "path": "mcp-pr-review-bot/src/llm/provider.ts",
+        "line": 72,
+        "severity": "suggestion",
+        "ruleRef": "Error Handling",
+        "comment": "Consider logging which fallback provider succeeded for easier CI debugging."
+      }
+    ]
+  }
+}

@@ -1,0 +1,78 @@
+name: MCP PR Code Review
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: "Pull Request number to review"
+        required: true
+        type: string
+
+concurrency:
+  group: pr-review-${{ github.event.pull_request.number || inputs.pr_number || github.run_id }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  mcp-code-review:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+          cache-dependency-path: mcp-pr-review-bot/package-lock.json
+
+      - name: Install bot dependencies
+        working-directory: mcp-pr-review-bot
+        run: npm ci
+
+      - name: Install github-mcp-server binary
+        run: |
+          mkdir -p /tmp/mcp-bin
+          curl -sL https://github.com/github/github-mcp-server/releases/latest/download/github-mcp-server_Linux_x86_64.tar.gz -o /tmp/github-mcp.tar.gz
+          tar -xzf /tmp/github-mcp.tar.gz -C /tmp/mcp-bin
+          chmod +x /tmp/mcp-bin/github-mcp-server
+          echo "/tmp/mcp-bin" >> $GITHUB_PATH
+
+      - name: Materialize Google Drive OAuth credentials
+        env:
+          GDRIVE_OAUTH_KEYS: ${{ secrets.GDRIVE_OAUTH_KEYS }}
+          GDRIVE_CREDENTIALS: ${{ secrets.GDRIVE_CREDENTIALS }}
+        run: |
+          mkdir -p /tmp/gdrive
+          printf '%s' "$GDRIVE_OAUTH_KEYS" > /tmp/gdrive/gcp-oauth.keys.json
+          printf '%s' "$GDRIVE_CREDENTIALS" > /tmp/gdrive/credentials.json
+
+      - name: Run MCP Code Review Bot
+        working-directory: mcp-pr-review-bot
+        env:
+          GITHUB_OWNER: ${{ github.repository_owner }}
+          GITHUB_REPO: ${{ github.event.repository.name }}
+          PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr_number }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_MCP_PATH: github-mcp-server
+          GDRIVE_OAUTH_PATH: /tmp/gdrive/gcp-oauth.keys.json
+          GDRIVE_CREDENTIALS_PATH: /tmp/gdrive/credentials.json
+          DRIVE_STANDARDS_FOLDER_ID: ${{ secrets.DRIVE_STANDARDS_FOLDER_ID || vars.DRIVE_STANDARDS_FOLDER_ID }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+        run: npm run dev
+
+      - name: Upload review report artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mcp-pr-review-report
+          path: mcp-pr-review-bot/dashboard/public/reports/
+          if-no-files-found: ignore
