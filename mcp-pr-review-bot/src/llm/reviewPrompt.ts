@@ -44,7 +44,7 @@ OUTPUT RULES:
   ]
 }
 - Only reference line numbers that appear in the provided diff hunks.
-- If there are no issues, return "APPROVE" with an empty "inlineComments" array.`;
+- Always look for 1–3 actionable inline "suggestion" or "warning" improvements on specific changed lines (e.g., edge-case handling, error logging, or Drive standards alignment) when applicable, even if the overall verdict is "APPROVE".`;
 
 export function buildReviewUserPrompt(
   pr: PrMetadata,

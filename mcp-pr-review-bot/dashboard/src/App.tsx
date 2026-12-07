@@ -31,12 +31,24 @@ interface ReviewReport {
   };
 }
 
+interface LivePrStatus {
+  pullNumber: number;
+  state: string;
+  hasComments: boolean;
+  issueComments: number;
+  inlineComments: number;
+  reviewsCount: number;
+  latestReviewState: string | null;
+}
+
 type Tab = "explorer" | "studio" | "setup";
 
 export default function App() {
   const [tab, setTab] = useState<Tab>("explorer");
   const [index, setIndex] = useState<IndexEntry[]>([]);
   const [selected, setSelected] = useState<ReviewReport | null>(null);
+  const [liveStatus, setLiveStatus] = useState<LivePrStatus | null>(null);
+  const [liveLoading, setLiveLoading] = useState(false);
 
   // Local Studio state
   const [prNumberInput, setPrNumberInput] = useState("1");
@@ -57,6 +69,28 @@ export default function App() {
       })
       .catch(() => undefined);
   }, []);
+
+  async function fetchLiveStatus(prNumber: number) {
+    setLiveLoading(true);
+    try {
+      const res = await fetch(`http://localhost:4310/api/pr-status?pullNumber=${prNumber}`);
+      if (res.ok) {
+        setLiveStatus(await res.json());
+      } else {
+        setLiveStatus(null);
+      }
+    } catch {
+      setLiveStatus(null);
+    } finally {
+      setLiveLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    if (selected?.pr.number) {
+      fetchLiveStatus(selected.pr.number);
+    }
+  }, [selected?.pr.number]);
 
   async function loadReport(file: string) {
     const res = await fetch(`./reports/${file}`);
@@ -135,6 +169,44 @@ export default function App() {
                   PR #{selected.pr.number}: {selected.pr.title}
                 </h3>
                 <span className={`badge ${selected.review.verdict}`}>{selected.review.verdict}</span>
+              </div>
+              <div
+                style={{
+                  display: "flex",
+                  flexWrap: "wrap",
+                  gap: 10,
+                  alignItems: "center",
+                  padding: "8px 12px",
+                  background: "#0f172a",
+                  borderRadius: 8,
+                  marginBottom: 10,
+                  fontSize: 13,
+                }}
+              >
+                <strong>Live GitHub Status:</strong>
+                {liveLoading ? (
+                  <span style={{ color: "#94a3b8" }}>Checking...</span>
+                ) : liveStatus ? (
+                  <>
+                    <span className="badge COMMENT">{liveStatus.state.toUpperCase()}</span>
+                    <span className={`badge ${liveStatus.hasComments ? "APPROVE" : "warning"}`}>
+                      {liveStatus.hasComments ? "Has Comments" : "No Comments Yet"}
+                    </span>
+                    <span style={{ color: "#cbd5e1" }}>
+                      {liveStatus.reviewsCount} reviews • {liveStatus.issueComments} issue comments •{" "}
+                      {liveStatus.inlineComments} inline comments
+                    </span>
+                  </>
+                ) : (
+                  <span style={{ color: "#94a3b8" }}>Unavailable (start local bridge)</span>
+                )}
+                <button
+                  className="tab"
+                  style={{ marginLeft: "auto", padding: "4px 10px", fontSize: 12 }}
+                  onClick={() => fetchLiveStatus(selected.pr.number)}
+                >
+                  Refresh
+                </button>
               </div>
               <p style={{ color: "#94a3b8", fontSize: 13 }}>
                 Model: {selected.providerUsed}/{selected.modelUsed} • Drive Docs:{" "}

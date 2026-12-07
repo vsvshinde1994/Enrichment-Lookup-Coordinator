@@ -45,6 +45,71 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  if (req.method === "GET" && req.url?.startsWith("/api/pr-status")) {
+    const urlObj = new URL(req.url, `http://localhost:${PORT}`);
+    const pullNumber = Number(urlObj.searchParams.get("pullNumber"));
+    if (!pullNumber || Number.isNaN(pullNumber)) {
+      res.writeHead(400, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: "pullNumber query param is required" }));
+      return;
+    }
+
+    const owner = process.env.GITHUB_OWNER || "vsvshinde1994";
+    const repo = process.env.GITHUB_REPO || "Enrichment-Lookup-Coordinator";
+    const headers: Record<string, string> = {
+      Accept: "application/vnd.github+json",
+      "User-Agent": "mcp-pr-review-bot",
+    };
+    if (process.env.GITHUB_TOKEN) {
+      headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
+    }
+
+    try {
+      const [prRes, reviewsRes] = await Promise.all([
+        fetch(`https://api.github.com/repos/${owner}/${repo}/pulls/${pullNumber}`, { headers }),
+        fetch(`https://api.github.com/repos/${owner}/${repo}/pulls/${pullNumber}/reviews`, { headers }),
+      ]);
+
+      if (!prRes.ok) {
+        const txt = await prRes.text();
+        res.writeHead(prRes.status, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: txt }));
+        return;
+      }
+
+      const prData = (await prRes.json()) as {
+        state: string;
+        merged?: boolean;
+        comments?: number;
+        review_comments?: number;
+      };
+      const reviewsData = reviewsRes.ok
+        ? ((await reviewsRes.json()) as Array<{ state?: string }>)
+        : [];
+
+      const totalComments =
+        (prData.comments ?? 0) + (prData.review_comments ?? 0) + reviewsData.length;
+
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(
+        JSON.stringify({
+          pullNumber,
+          state: prData.merged ? "merged" : prData.state,
+          hasComments: totalComments > 0,
+          issueComments: prData.comments ?? 0,
+          inlineComments: prData.review_comments ?? 0,
+          reviewsCount: reviewsData.length,
+          latestReviewState: reviewsData[reviewsData.length - 1]?.state ?? null,
+        })
+      );
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      res.writeHead(500, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: message }));
+    }
+    return;
+  }
+
   if (req.method === "POST" && req.url === "/api/dry-run") {
     let body = "";
     req.on("data", (chunk) => (body += chunk));

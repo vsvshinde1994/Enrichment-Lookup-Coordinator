@@ -83,6 +83,24 @@ async function publishReviewToGitHub(
     event: report.review.verdict,
     body,
   });
+
+  // Also post inline comments on the PR diff lines (best-effort)
+  for (const c of report.review.inlineComments) {
+    try {
+      await mcp.callTool("github", "add_comment_to_pending_review", {
+        owner,
+        repo,
+        pullNumber,
+        path: c.path,
+        line: c.line,
+        side: "RIGHT",
+        subjectType: "LINE",
+        body: `**[${c.severity.toUpperCase()}]**${c.ruleRef ? ` (${c.ruleRef})` : ""}\n${c.comment}`,
+      });
+    } catch {
+      // Skip if line is outside the diff hunk
+    }
+  }
 }
 
 async function writeReportArtifacts(report: ReviewReport, outDir: string): Promise<void> {
