@@ -23,7 +23,7 @@ function buildProviderChain(config: LlmProviderConfig): ProviderTarget[] {
       name: "gemini",
       apiKey: config.geminiApiKey,
       baseURL: "https://generativelanguage.googleapis.com/v1beta/openai/",
-      model: config.geminiModel || "gemini-2.5-flash",
+      model: config.geminiModel || "gemini-3.5-flash-lite",
     });
   }
 
