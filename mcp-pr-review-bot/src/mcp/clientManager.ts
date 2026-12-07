@@ -106,6 +106,15 @@ export class McpClientManager {
     return client.callTool({ name, arguments: args });
   }
 
+  async readResource(server: McpServerName, uri: string): Promise<unknown> {
+    const client = this.clients.get(server);
+    if (!client) {
+      throw new Error(`MCP server '${server}' is not connected.`);
+    }
+
+    return client.readResource({ uri });
+  }
+
   async closeAll(): Promise<void> {
     await Promise.all(
       Array.from(this.clients.values()).map((client) => client.close().catch(() => undefined))

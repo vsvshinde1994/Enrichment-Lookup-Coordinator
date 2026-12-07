@@ -6,11 +6,11 @@ export interface DriveStandardDoc {
   content: string;
 }
 
-function extractTextContent(toolResult: unknown): string {
-  const result = toolResult as { content?: Array<{ type?: string; text?: string }> };
-  if (!result?.content?.length) return "";
-  return result.content
-    .filter((c) => c.type === "text" && typeof c.text === "string")
+function extractResourceText(resourceResult: unknown): string {
+  const result = resourceResult as { contents?: Array<{ text?: string }> };
+  if (!result?.contents?.length) return "";
+  return result.contents
+    .filter((c) => typeof c.text === "string")
     .map((c) => c.text)
     .join("\n");
 }
@@ -31,14 +31,17 @@ export async function fetchDriveStandards(
       query: searchQuery,
     });
 
-    const rawText = extractTextContent(searchResult);
-    const lines = rawText
+    const searchText = (
+      (searchResult as { content?: Array<{ text?: string }> })?.content ?? []
+    )
+      .map((c) => c.text ?? "")
+      .join("\n");
+    const lines = searchText
       .split("\n")
       .map((l) => l.trim())
       .filter(Boolean);
 
     // `@modelcontextprotocol/server-gdrive` returns lines like: "Found X files:\nName (mimeType) - id"
-    // or file entries; extract IDs if present, or use the search text directly as context.
     const docs: DriveStandardDoc[] = [];
     const idRegex = /\b([a-zA-Z0-9_-]{20,})\b/;
 
@@ -51,8 +54,8 @@ export async function fetchDriveStandards(
       const name = line.replace(fileId, "").replace(/[()\-:]/g, " ").trim() || fileId;
 
       try {
-        const readResult = await mcp.callTool("gdrive", "read", { fileId });
-        const content = extractTextContent(readResult).slice(0, maxCharsPerDoc);
+        const readResult = await mcp.readResource("gdrive", `gdrive:///${fileId}`);
+        const content = extractResourceText(readResult).slice(0, maxCharsPerDoc);
         if (content) {
           docs.push({ id: fileId, name, content });
         }
@@ -61,11 +64,11 @@ export async function fetchDriveStandards(
       }
     }
 
-    if (docs.length === 0 && rawText) {
+    if (docs.length === 0 && searchText) {
       docs.push({
         id: folderId || "drive-search",
         name: "Google Drive Standards Index",
-        content: rawText.slice(0, maxCharsPerDoc),
+        content: searchText.slice(0, maxCharsPerDoc),
       });
     }
 

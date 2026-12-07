@@ -43,8 +43,11 @@ OUTPUT RULES:
     }
   ]
 }
+- Strictly evaluate the PR against the provided Google Drive standards (including PR size targets, PR description completeness, test coverage, and code quality).
+- Use Conventional Comments prefixes in each inline comment ([blocker], [suggestion], [question], [nitpick], [praise]) as specified in the Drive guidelines.
+- If any [blocker] rule is violated (e.g., missing tests, unhandled errors, or PR exceeds size/file limits without justification), set "verdict" to "REQUEST_CHANGES" or "COMMENT" instead of "APPROVE".
 - Only reference line numbers that appear in the provided diff hunks.
-- Always look for 1–3 actionable inline "suggestion" or "warning" improvements on specific changed lines (e.g., edge-case handling, error logging, or Drive standards alignment) when applicable, even if the overall verdict is "APPROVE".`;
+- Always look for 1–3 actionable inline comments on specific changed lines when applicable.`;
 
 export function buildReviewUserPrompt(
   pr: PrMetadata,
