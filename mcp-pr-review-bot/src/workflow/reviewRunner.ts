@@ -149,10 +149,17 @@ export async function runPrReview(options: ReviewRunOptions): Promise<ReviewRepo
       gdriveCredentialsPath: options.gdriveCredentialsPath,
     });
 
-    const [{ metadata, files, skippedFiles }, { docs, warning }] = await Promise.all([
-      fetchPrContext(mcp, options.owner, options.repo, options.pullNumber),
-      fetchDriveStandards(mcp, options.driveFolderId),
-    ]);
+    const { metadata, files, skippedFiles } = await fetchPrContext(
+      mcp,
+      options.owner,
+      options.repo,
+      options.pullNumber
+    );
+    const { docs, warning } = await fetchDriveStandards(
+      mcp,
+      options.driveFolderId,
+      metadata.body
+    );
 
     const userPrompt = buildReviewUserPrompt(metadata, files, docs, warning);
     const { review, providerUsed, modelUsed } = await generateStructuredReview(

@@ -15,13 +15,25 @@ function extractResourceText(resourceResult: unknown): string {
     .join("\n");
 }
 
+export function extractDriveDocIdsFromText(text: string): string[] {
+  const regex = /https:\/\/docs\.google\.com\/(?:document|spreadsheets|presentation)\/d\/([a-zA-Z0-9_-]+)/g;
+  const ids = new Set<string>();
+  let match: RegExpExecArray | null;
+  while ((match = regex.exec(text)) !== null) {
+    ids.add(match[1]);
+  }
+  return Array.from(ids);
+}
+
 /**
  * Fetches coding standards, checklists, and design docs from Google Drive via MCP.
+ * Also reads any Google Docs/Sheets/Slides links found in the PR description.
  * Gracefully degrades to an empty list if Drive is temporarily unavailable.
  */
 export async function fetchDriveStandards(
   mcp: McpClientManager,
   folderId: string,
+  prBody = "",
   maxDocs = 5,
   maxCharsPerDoc = 12_000
 ): Promise<{ docs: DriveStandardDoc[]; warning?: string }> {
@@ -41,8 +53,25 @@ export async function fetchDriveStandards(
       .map((l) => l.trim())
       .filter(Boolean);
 
-    // `@modelcontextprotocol/server-gdrive` returns lines like: "Found X files:\nName (mimeType) - id"
+    const seenIds = new Set<string>();
     const docs: DriveStandardDoc[] = [];
+
+    // 1. Read any Google Doc links explicitly pasted in the PR description
+    for (const linkedId of extractDriveDocIdsFromText(prBody)) {
+      if (docs.length >= maxDocs || seenIds.has(linkedId)) continue;
+      seenIds.add(linkedId);
+      try {
+        const readResult = await mcp.readResource("gdrive", `gdrive:///${linkedId}`);
+        const content = extractResourceText(readResult).slice(0, maxCharsPerDoc);
+        if (content) {
+          docs.push({ id: linkedId, name: `PR Linked Doc (${linkedId.slice(0, 8)})`, content });
+        }
+      } catch {
+        // Skip inaccessible linked docs
+      }
+    }
+
+    // 2. Read standards/checklists from DRIVE_STANDARDS_FOLDER_ID
     const idRegex = /\b([a-zA-Z0-9_-]{20,})\b/;
 
     for (const line of lines) {
@@ -51,6 +80,8 @@ export async function fetchDriveStandards(
       if (!match) continue;
 
       const fileId = match[1];
+      if (seenIds.has(fileId)) continue;
+      seenIds.add(fileId);
       const name = line.replace(fileId, "").replace(/[()\-:]/g, " ").trim() || fileId;
 
       try {
